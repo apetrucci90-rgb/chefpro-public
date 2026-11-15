@@ -1,52 +1,53 @@
-# KitchenMetrics — Engineering Notes
+# Technical &amp; Verification Notes
 
-The source of KitchenMetrics is private, but the engineering behind it doesn't have to be. This is a short case study of the most important bug found and fixed during the app's pre-release audit, plus an outline of how the app is built and tested.
+> Current through **`v1.9.8` (`2026-11-15`)** · Google Play (`com.kitchenmetrics.app`, `versionCode 28`) · App Store (`id6802054330`, build `25`).
 
-## Case study: the thermal model that was wrong in the dangerous direction
+## 1. Runtime Architecture (Single Shared Core)
 
-KitchenMetrics' Thermal Calculator predicts cooking and pasteurisation times from physics — transient heat conduction into the food — rather than from lookup tables.
+KitchenMetrics runs completely offline from one shared web core (`app/src/main/assets/`) packaged into both mobile stores:
 
-The first version used the classic one-term series solution for transient conduction with hard-coded coefficients `A1 = 4/π` and `λ1 = π/2`. Those constants are correct — but only in the **Bi → ∞ limit**, which physically means the food's surface jumps to oven temperature *instantly*. Real ovens transfer heat by convection (h ≈ 12–50 W/m²K), giving Biot numbers around 0.3–0.7, and the surface lags far behind.
+- **Android (`Kotlin` + `Gradle`):** Native Android `WebView` (`MainActivity.kt`) plus a typed `@JavascriptInterface` persistence/export/print bridge (`KitchenMetricsBridge.kt`), `minSdk 26`, `targetSdk 36`, built directly with Gradle (`versionName "1.9.8"`, `versionCode 28`).
+- **iOS (`Capacitor ^8.5.0`):** Thin native wrapper (`IPHONEOS_DEPLOYMENT_TARGET = 15.0`, `MARKETING_VERSION = 1.9.8`, `CURRENT_PROJECT_VERSION = 25`) pointing `webDir` directly at `app/src/main/assets` so physics engines, food databases, HACCP logic, and translations remain identical across platforms. Durable iOS mirroring guards against WebKit `localStorage` eviction, and `UIApplication` lifecycle hooks flush state on background/resign (`onPause` parity).
+- **UI Structure:** Vanilla ES6 JavaScript (no external runtime dependencies, no bundler overhead), organized into `core.js`, domain solvers (`geometry.js`, `stuffed_cavity.js`, `asymmetric_wall.js`, `asymmetric_wall_freeze.js`, `thermal_staged.js`), registries (`oil_registry.js`, `tpc_limits.js`, `ingredients_db.js`, `documents.js`, `i18n.js`), and `15` panel modules driving `23` sections across `6` groups (`Frying`, `Cooking`, `Costs`, `HACCP`, `Hygiene`, `Info`) in `EN / IT / ES`.
 
-The consequence, for a 3 cm chicken breast going from 4 °C to a 74 °C core in a 200 °C oven:
+---
 
-| Model | Predicted time |
-|---|---|
-| Original (Bi → ∞ assumption) | **7.3 min** |
-| Fixed, fan oven (Bi ≈ 0.69) | **25.1 min** — matches published data |
-| Fixed, static oven (Bi ≈ 0.33) | 43.5 min |
+## 2. Automated Verification (`98` suites · `28,712` assertions)
 
-The original model under-predicted by **3.4×, in the unsafe direction**: it declared chicken pasteurised long before it actually was. A bug like this doesn't crash. It just quietly tells a cook that unsafe food is safe — which is why it was treated as the highest-severity finding of the audit.
+Verified via `node tests/run_all.js` on **2026-11-15**:
 
-**The fix.** The eigenvalue λ₁ is now computed properly by solving `λ1·tan(λ1) = Bi` with bisection, and `A1 = 4·sin(λ1) / (2λ1 + sin(2λ1))`. An oven-mode selector supplies the convective coefficient *h*. The app displays the Biot and Fourier numbers it computed, and flags results where `Fo < 0.2` — the regime where the one-term series itself stops being valid, so the user is warned rather than silently misled.
+| Layer | Coverage Highlights | Result |
+| :--- | :--- | :--- |
+| **Node Suites (`95` `.test.js` files)** | Physics solvers, unit conversions, ASHRAE coefficients, Cleland/Pham freezing, cavity plane sections, 2-stage FD cooking, USAR costing, HACCP ledgers, i18n parity, Android/iOS compliance, backup/restore, published privacy policy hash | Passed (`0` failures) |
+| **Browser Stub Suites (`3` `.test.html` files)** | `smoke.test.html` (`91`), `i18n.test.html` (`21,406`), `cost_engine.test.html` (`64`) against headless DOM stub | Passed (`0` failures) |
+| **Total** | **`98` suites** | **`28,712` passed, `0` failed** |
 
-**How it was caught.** Not by a crash or a test failure — by auditing every number in the app against published sources and refusing to trust output that couldn't be traced to one. The same audit fixed the Choi–Okos food-property coefficients (a wrong carbohydrate density; missing quadratic terms in the specific-heat polynomials) and, just as importantly, *declined* to "fix" one counter-intuitive result: the fryer model shows oil absorption **rising** with temperature, which contradicts kitchen folk wisdom but is what the literature supports (more moisture loss → more porous crust → more uptake). Verifying before changing goes in both directions.
+*(As printed by `run_all.js`: browser stub suites do not run a full CSS/layout engine; layout and visual UI are checked separately on device/headless Chromium.)*
 
-## Case study: the test that failed for the right reason
+### Key Scientific &amp; Engineering Checks Enforced Automatically
 
-The same engine models the food's *shape*. It offered three geometries — slab, cylinder, sphere — and two of those are, in the textbook sense, **infinite**: an infinite slab loses heat through one pair of faces, an infinite cylinder only radially. A joint of meat is neither. It is a finite body and it loses heat from every side at once, so modelling it as an infinite slab over-predicts the cook.
+1. **ASHRAE Choi–Okos Coefficients &amp; Table Audit (`ashrae_model_equations.test.js`, `ashrae_python_parity.test.js`, `ashrae_letter.test.js`):**
+   - `37` of `38` polynomial coefficients for water, protein, fat, carbohydrate, fiber, and ash properties (`ρ`, `c_p`, `k`, `α`) match the published *ASHRAE Handbook — Refrigeration (ch. 9)* tabulation.
+   - Cross-checking the water density quadratic printed in the Handbook showed that taken literally it predicts water becoming denser from `0 °C` to `100 °C` (`1012 kg/m³` at `100 °C` vs real ~`958 kg/m³`). The engine uses the physically consistent quadratic, and the discrepancy reported on **31 July 2026** was formally confirmed by the responsible ASHRAE technical committee.
+2. **Transient Heat Transfer &amp; Lethality (`thermal_*.test.js`, `lethality*.test.js`):**
+   - Combined convective + linearized radiative surface transfer (`h_eff`), Biot-number series convergence across slab / cylinder / sphere / brick geometry (`C2` shape factor), short-time small-Fourier oracle (`thermal_short_time_oracle.test.js`), Bigelow thermal death integration during temperature ramp + hold (`6.0-log` EFSA target), and monotonic checks preventing pasteurisation under-estimation when `Bi` or core targets change.
+   - **Sequential 2-Stage Double Cooking (`thermal_staged.test.js`):** Implicit/explicit 1D finite-difference radial temperature solver passing Stage 1's heterogeneous core-to-surface profile directly as Stage 2's initial condition.
+3. **Freezing Time (`freezing*.test.js`, `cleland_engine.test.js`, `asymmetric_wall_freeze.test.js`):**
+   - Pham (`1986`) enthalpy-based freezing time with unfreezable bound-water allowance (`frzFreezableWater`), Choi–Okos frozen conductivity `k_s`, volumetric heat capacities `C_l` / `C_s`, and Cleland (`2011`) shape dimensionality `E`.
+   - Declares an explicit `±20%` accuracy band (wider if user omits `T_f`), requires physical sample weight (`frzMass`) rather than guessing mass silently, and includes hollow-carcass asymmetric-wall freezing conduction paired with plane-section geometry ([Zenodo `10.5281/zenodo.22747922`](https://doi.org/10.5281/zenodo.22747922)).
+4. **USAR Food Costing &amp; Circular Sub-Recipes (`recipes.cycle.test.js`, `recipes_cold_start.test.js`, `cooking_energy.test.js`):**
+   - Clean separation between Ingredient Mode (no spurious `0%` Prime Cost claim) and Full Unit Cost / Recipes Mode (`USAR < 65%` benchmark), plus cycle detection on nested sub-recipes.
+5. **Regulatory &amp; Data Integrity (`tpc_limits.test.js`, `documents.test.js`, `food_code_binding.test.js`, `self_counts.test.js`, `docs_current.test.js`):**
+   - Every statutory TPC claim, food temperature target (e.g., FDA Food Code `3-401.11(A)(3)` game-bird vs poultry reclassification fixed in `1.9.3`), and document count is checked automatically against `documents.js` (`50` tracked documents) and `tpc_limits.js` (`12` jurisdictions).
+   - `self_counts.test.js` and `privacy_policy_published.test.js` verify that ledger totals and the published SHA-256 hash of `privacy-policy.html` do not drift silently.
 
-The code had also drifted into contradicting itself. When no dimension was typed, the fallback was documented as *"treat the volume as a cube → L = V^⅓/2"* and then solved as an infinite slab: it called it a cube and computed it flat. For a 10 cm cube of meat in a 180 °C oven to a 72 °C core, that is **145.0 min as a slab against 75.2 min as a real cube.**
+---
 
-The fix is the classical product solution (Newman's rule): the centre temperature of a finite body is the product of the 1-D solutions whose intersection forms it — a block is three infinite slabs, a finite cylinder is a cylinder times a slab. It is exact under the assumptions the engine already made, and because every exponent is linear in time it closes in one step instead of iterating.
+## 3. Privacy &amp; Security Guarantees
 
-**What made it worth writing up is how it went wrong.** Two of the new tests were limit cases — the sort that look like box-ticking, because they assert something obvious: stretch one dimension of a block far enough and it must converge on the infinite slab, because a dimension that long cannot matter. Both failed. The elongated block came out at **249 min against the slab's 145** — the long dimension was making the food take *longer* to cook.
+Verified by static compliance tests (`android_compliance.test.js`, `ios_compliance.test.js`, `privacy.manifest.test.js`, `vault.scoping.test.js`, `backup_restore.test.js`):
 
-The cause is a domain boundary. The one-term series is valid for `Fo > 0.2`; a very long member has `Fo ≈ 0`, far outside it, and there the truncated series does not tend to θ = 1 as the physics requires. It tends to A₁, which is up to 1.27 for a slab. That surplus multiplied into the product and slowed the whole solve. Left in, the more sophisticated model would have been **worse than the one it replaced**, and wrong in the direction that overcooks.
-
-The repair is a physical bound rather than a fudge factor: θ ≤ 1 always, because the centre of a piece of food put in a hot oven cannot be colder than it started. A member whose one-term θ comes out ≥ 1 is not slow — it is out of domain — so it is dropped and the product re-solved without it. A long loin now collapses onto exactly the infinite cylinder, which is the classical answer.
-
-Two notes on discipline, since they are the actual lesson. First, the new shapes return **shorter** times, which is the correct direction and also the unsafe one; so the three original geometries were left byte-for-byte unchanged, the conservative slab remains the default, and the panel states plainly that a shorter time is only right if the food really is that shape. Second, the older tests pin λ₁ and A₁ against Çengel's published table, and these new ones cannot: they assert analytic identities and limits instead. That distinction is written into the test file, and a worked product-solution example read at source is recorded as **still owed** rather than quietly assumed.
-
-## How the app is built
-
-- **Architecture:** a single self-contained HTML/JS application wrapped in an Android WebView shell, with a JS↔Android bridge for persistence (SharedPreferences on device, localStorage in the browser).
-- **Costing engine:** one engine aligned with USAR (Uniform System of Accounts for Restaurants): true ingredient yields, ancillary costs, VAT-aware pricing. Recipes support sub-recipes and menu-wide repricing when supplier prices change.
-- **i18n:** full English / Italian / Spanish runtime translation, driven by a language order constant so that a fourth language is a dictionary plus one array entry, not a rewrite. An automated check enforces key parity across all three dictionaries and catches duplicate keys — a duplicate is silently dropped by the JS object literal, so it cannot be caught by reading the file, and it has been the recurring bug class in that subsystem.
-- **Regulatory data:** the fryer's oil-discard limits are held in a per-country registry rather than a single global number. There is no EU, EFSA, FDA or Codex limit for total polar compounds — the limits are national and they disagree — so the app names the jurisdiction it is quoting, flags the countries where sources contradict each other, and never presents an industry benchmark as if it were law.
-- **Testing:** thirty-six automated suites, **12 703 assertions green** (31 July 2026), run from a single runner. The costing engine, the TPC registry, the thermal geometry and the Vault's per-client data scoping each have their own (51, 179, 269 and 15), alongside a UI smoke suite, the i18n parity check, and a suite that pins the lethality kinetics. The counts are quoted from the runner rather than from memory — an earlier version of this page said 138 for the TPC registry, which had been true and had stopped being true. Every physical constant in the app is either traced to a published source or explicitly flagged as an estimate in the internal audit log.
-
-## Contact
-
-Andrea Petrucci — [apetrucci90@gmail.com](mailto:apetrucci90@gmail.com)
-Learning journal: [java-exercises](https://github.com/apetrucci90-rgb/java-exercises)
+- **Android:** `AndroidManifest.xml` declares **zero `<uses-permission>` elements** (including no `android.permission.INTERNET`), disables cloud backup (`android:allowBackup="false"`), and blocks transfer via `data_extraction_rules.xml`.
+- **iOS:** Ships zero network requests, analytics SDKs, crash reporters, or ads; device-level iCloud backup follows Apple's standard container model as documented verbatim in [privacy-policy.html](https://apetrucci90-rgb.github.io/kitchenmetrics-public/privacy-policy.html).
+- **Backup &amp; Restore (`1.9.8`):** Exports/imports all `17` persistent application Store keys plus Vault client workspaces strictly to user-selected local files — zero network calls.
+- **Public Support Channel:** `uncuocoatavola@gmail.com` (app contains a local copy-to-clipboard button so even bug reports never open network sockets from inside the app).

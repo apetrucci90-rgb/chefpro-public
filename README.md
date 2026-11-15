@@ -1,114 +1,84 @@
 <p align="center">
-  <img src="icon.png" width="120" alt="KitchenMetrics">
+  <img src="feature.png" alt="KitchenMetrics — The method behind the science of food" width="760">
 </p>
 
-<h1 align="center">KitchenMetrics — Professional Cooking Suite</h1>
+<h1 align="center">KitchenMetrics</h1>
 
 <p align="center">
-  Food costing, frying safety and cooking-time science for professional kitchens.<br>
-  Works fully offline · No accounts · No ads · No tracking · English / Italiano / Español
+  <strong>Offline-first food costing, thermal cooking &amp; freezing physics, deep-fat frying safety, and HACCP traceability for professional kitchens.</strong><br>
+  <strong>EN · IT · ES · Zero permissions · Zero network calls · Android &amp; iOS</strong>
 </p>
-
----
-
-## What it does
-
-| | |
-|---|---|
-| **Recipes & Menu Costing** | Ingredient library with supplier prices and price history. Multi-line dishes, sub-recipes, saved dish library, and menu-wide repricing: *"salmon went up 12% — which dishes break?"* |
-| **Food Cost Calculator** | EP cost, energy, labour, utilities, overhead and VAT. Reports **Food Cost %** and **Prime Cost %** against net revenue. |
-| **HACCP Fryer Analyzer** | TPC degradation, oil absorption and remaining oil life against the discard limit of the country you cook in — there is no EU, EFSA, FDA or Codex limit for polar compounds, and the national ones disagree (Italy and Spain 25%, Switzerland 27%, no legal limit at all in the UK, Ireland, the USA or Canada). |
-| **Thermal Cooking Calculator** | Ramp and hold times from the Choi-Okos model and Bigelow pathogen kinetics, 6-log reduction, 1108 food profiles. |
-| **Lipid Science Database** | 148 fats and oils: smoke point, safe temperature, crystallisation, density, fatty-acid profile, oxidation risk, allergens. Two disclosed defects: the attribution field names a journal or an organisation rather than a document (40 distinct strings, one carrying a year), and the crystallisation column holds a temperature on 135 rows and a crystal habit on the other 13. Both are stated in the app rather than tidied away. |
-| **Physical Screen Ruler** | DPI-calibrated ruler in cm and inches. |
 
 <p align="center">
-  <img src="screenshots/cost.png" width="200">
-  <img src="screenshots/fryer.png" width="200">
-  <img src="screenshots/recipes.png" width="200">
-  <img src="screenshots/thermal.png" width="200">
-  <img src="screenshots/lipid.png" width="200">
+  <a href="https://play.google.com/store/apps/details?id=com.kitchenmetrics.app">Google Play</a> ·
+  <a href="https://apps.apple.com/app/id6802054330">App Store (iOS)</a> ·
+  <a href="https://apetrucci90-rgb.github.io/kitchenmetrics-public/lipid-database.html">Live Demo (Lipid DB)</a> ·
+  <a href="https://doi.org/10.5281/zenodo.22747922">Zenodo DOI</a> ·
+  <a href="https://apetrucci90-rgb.github.io/kitchenmetrics-public/privacy-policy.html">Privacy Policy</a>
 </p>
 
 ---
 
-## The costing model
+Built from ten years running professional restaurant kitchens across Veneto and Trentino-Alto Adige. Every physical property, national legal threshold, and thermal limit in KitchenMetrics names its primary document on screen — **including where an authority sets no rule, where a threshold is only advisory, and where a source is not yet verified.**
 
-KitchenMetrics follows the **Uniform System of Accounts for Restaurants (USAR)**, the standard
-published by the National Restaurant Association.
-
-**Two yields, applied in sequence.** Conflating them undercosts every cooked item:
-
-```
-EP €/kg      = AP €/kg ÷ (butchering yield %  / 100)     # trim, bone, peel
-raw g needed = plated g ÷ (1 − cooking loss % / 100)     # evaporation, rendering
-food cost    = EP €/kg × (raw g ÷ 1000)
-```
-
-A 200 g plated salmon portion at 65% butchering yield and 18% cooking loss needs
-**244 g of EP fish**, not 200 g.
-
-**Ratios are measured on net revenue** — VAT is collected for the state, not earned:
-
-```
-Food Cost %  = food cost       ÷ net price × 100
-Prime Cost % = (food + labour) ÷ net price × 100      # USAR headline · target < 65%
-```
-
-**Repricing works against your real menu price.** If a price is only ever *derived* from a
-target food cost, the ratio equals the target by construction and can never break. KitchenMetrics
-stores the price actually printed on your menu, so a supplier increase shows the true margin
-hit — and the price you'd need to recover it.
+- **Production Mobile App (`v1.9.8`):** Live on [Google Play](https://play.google.com/store/apps/details?id=com.kitchenmetrics.app) (`com.kitchenmetrics.app`, Kotlin WebView shell) and the [App Store](https://apps.apple.com/app/id6802054330) (`iOS`, Capacitor wrapper over the shared `app/src/main/assets` core).
+- **Published Research Artifact:** Plane-sections &amp; hollow-cavity thermal/freezing method deposited on Zenodo ([`10.5281/zenodo.22747922`](https://doi.org/10.5281/zenodo.22747922)), with standalone companion repositories ([EN](https://github.com/apetrucci90-rgb/kitchenmetrics-plane-sections-en) · [IT](https://github.com/apetrucci90-rgb/kitchenmetrics-plane-sections-it) · [License](https://github.com/apetrucci90-rgb/kitchenmetrics-license)).
+- **ASHRAE Table Audit:** Cross-checking Choi–Okos polynomial coefficients against the printed *ASHRAE Handbook — Refrigeration (ch. 9)* surfaced a typographical sign/coefficient discrepancy on water density (`1012 kg/m³` instead of `958 kg/m³` at `100 °C`). Reported on **31 July 2026** and formally confirmed by the ASHRAE technical committee responsible for the chapter.
+- **Automated Verification (`2026-11-15`):** **`98` test suites (`95` Node + `3` browser stub), `28,712` assertions passing, `0` failures**, checking physics solvers, unit conversions, i18n parity (EN/IT/ES), primary-document bindings, backup/restore keys, and manifest privacy guards.
 
 ---
 
-## Honest limitations
+## Screenshots (`v1.9.8`)
 
-- The energy **load factor defaults to 0.45 — an estimate, not a measurement.** It is the one
-  number in the app not grounded in a published source. Measure yours with a plug meter.
-- KitchenMetrics is a professional **estimation** tool. Always verify critical food-safety parameters
-  against your own HACCP plan and local regulations.
+| Food Cost &amp; Prime Cost (USAR) | Recipes &amp; Menu Costing | Fryer Analyzer (TPC &amp; Yield) | Heat Transfer &amp; Lethality |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/cost.png" alt="Food Cost per cover and USAR Prime Cost" width="195"> | <img src="screenshots/recipes.png" alt="Recipes and Multi-Line Menu Costing" width="195"> | <img src="screenshots/fryer.png" alt="Fryer Analyzer TPC and Oil Volume" width="195"> | <img src="screenshots/thermal.png" alt="Heat Transfer Results and Ramp/Hold" width="195"> |
 
----
-
-## Sources
-
-USDA FoodData Central · USDA FSIS 9 CFR 318/381 · EFSA BIOHAZ Panel · FDA Food Code 2022 ·
-EU 853/2004 · Choi-Okos thermophysical model · Bigelow pathogen kinetics · International Olive
-Council · AOCS Lipid Library · Uniform System of Accounts for Restaurants · national TPC
-regulations (see **[SOURCES.md](SOURCES.md)** for the full per-figure mapping)
+| Freezing Time (`Pham 1986`) | Lipid Science Database | HACCP &amp; Hygiene Registers | Live Web Demo |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/freezing.png" alt="Freezing Time Calculator Results" width="195"> | <img src="screenshots/lipid.png" alt="Lipid Science Database EVOO Card" width="195"> | <img src="screenshots/haccp.png" alt="Hygiene and Food Safety HACCP Registers" width="195"> | <a href="https://apetrucci90-rgb.github.io/kitchenmetrics-public/lipid-database.html"><strong>Open Lipid DB in Browser ▸</strong></a><br><br>148 fats &amp; oils directly in HTML/JS — smoke points, oxidation risk, fatty acid split, kcal/ml, and provenance notes. |
 
 ---
 
-## Privacy
+## Architecture &amp; Suite Overview (`23` panels across `6` groups)
 
-No data collection, no analytics, no advertising, no accounts. The app requests **zero
-Android permissions — not even INTERNET** — so nothing you type can leave your device:
-the guarantee is enforced by the operating system, not promised by a policy.
-
-**[Privacy Policy](privacy-policy.html)**
-
----
-
-## Sources & verification
-
-**[SOURCES.md](SOURCES.md)** maps every figure the app prints to its published origin —
-national regulations for the fryer limits, USDA/IOC/AOCS and peer-reviewed literature for the
-fat database, Choi–Okos and Bigelow for the thermal model, USAR for the costing — plus an
-honest list of what is *estimated* rather than sourced. Verify anything; don't take our word.
-
-## For developers
-
-- **[Changelog](CHANGELOG.md)** — what shipped in 1.0, and what has changed since. Most entries are
-  corrections, recorded with the reason: a correction without its reason teaches nobody anything.
-- **[Developer Brief — EN + IT](DEV-BRIEF.md)** — architecture, domain models, test strategy,
-  and the journey from a Python exercise to a signed Play release in two and a half months.
-- **[Engineering Notes](TECHNICAL.md)** — case study of the highest-severity bug found in the
-  pre-release audit (a thermal model wrong in the dangerous direction) and how it was caught.
+1. **Frying (`Lipid DB`, `Fryer Analyzer`)**
+   - **148 oils &amp; fats (`OIL_REGISTRY`):** Smoke point, safe frying ceiling, cloud/freeze point, crystal habit, density (`g/ml`), energy (`kcal/ml` via Atwater `9 kcal/g` with `7.17 kcal/g` butter moisture adjustment), fatty acid split, declared allergen, and provenance (`40` distinct attribution strings).
+   - **TPC degradation &amp; national law (`12` jurisdictions):** Distinguishes **statutory maxima** (`Switzerland 27%`, `Spain 25%`, `Argentina 25%`, `Chile 25%`) from **non-statutory recommendations** (`Italy` Circular No. 1/1991 read in full, `AU/NZ` FSANZ Code, `MX/GB/IE/US/CA` marked `†` as unverified at primary text) and includes the European Commission DG SANTE written attestation (`Ref. Ares(2026)8441793`) confirming no EU-wide TPC limit exists.
+2. **Cooking (`Heat Transfer`, `Freezing`, `Ruler`)**
+   - **Transient conduction + Bigelow 6.0-log lethality:** Composition-derived Choi–Okos thermophysical properties (`1,108` food profiles, CREA/USDA provenance), convective + radiative surface balance (`h_eff`), 1D/multi-dimensional Fourier series + short-time oracle, USDA cooking yields, and PDF export.
+   - **Sequential 2-stage Double Cooking:** 1D finite-difference radial temperature solver carrying the real temperature gradient from Stage 1 (e.g., sous-vide/poaching) directly into Stage 2 (oven/fryer).
+   - **Hollow-Cavity Plane Sections (`Zenodo DOI`):** Supports measured cross-sections and weight-deduced whole poultry geometries (sealed vs vented cavity band).
+   - **Freezing Time (`Pham 1986` + `Cleland 2011`):** Computes latent heat, frozen fraction, Biot number, and shape factor `E` with an explicit `±20%` honest accuracy band (wider when `T_f` is omitted) plus hollow-carcass asymmetric-wall freezing conduction.
+3. **Costs (`Food Cost`, `Recipes`, `Vault`)**
+   - Simple Ingredient &amp; Full Unit Cost per cover (butchering yield, cooking loss, appliance kWh energy, labour + overhead), **USAR Prime Cost % (`< 65%` target)**, multi-line dishes with circular sub-recipe cycle detection, menu-wide supplier repricing simulator, and password-protected **Client Vault** workspaces.
+4. **HACCP (`HACCP registers`, `Documents`, `Compliance Log`, `Cleaning & sanitising`, `Stock & Traceability`)**
+   - Cadence deadline alerts &amp; audit log with mandatory reason, macro-area document entry, timestamp capture, custom template builder, cleaning chemical register with SDS status &amp; optional sheet photos, and **double-entry IN/OUT Stock Ledger** linking `Lot ↔ Supplier + DDT` across the full lifecycle into printable PDF/CSV dossiers.
+5. **Hygiene (`Equipment`, `Suppliers`, `Operators & Roles`, `Gastronorm & Cookware`, `Storage`, `Food safety`)**
+   - Operational directories, Gastronorm volume/portion planner, shelf-life (`use-by` vs `best-before`), pathogen cards (`FDA App. 4`), and offline backup/restore (`JSON` across persistent Store keys + Vault).
+6. **Info (`Sources`, `Reference & Manual`, `Acknowledgements`, `Contacts`)**
+   - `50` tracked primary &amp; secondary regulatory/scientific entries, physical limitations notice, acknowledgements, and offline copy-address contact (`uncuocoatavola@gmail.com`).
 
 ---
 
-<p align="center"><sub>
-  This repository hosts the documentation, privacy policy and release notes.<br>
-  The application source is maintained privately.
-</sub></p>
+## Honest Scope &amp; Limitations
+
+- **Fryer TPC model** is a time-and-temperature floor (`Chen et al. 2025` kinetics): wet, breaded, or sugary batters degrade oil faster than clean heating alone. Treat cycles left as a conservative upper bound and confirm with TPC test strips or meters.
+- **Conduction time != crispness or crust formation:** Heat transfer calculates time to core pasteurisation (`6.0-log` EFSA / Food Code targets); browning, moisture evaporation, and batter crisping are not modelled.
+- **Costing &amp; energy assumptions:** Appliance wattage load factors are engineering estimates until measured with a plug-in power meter; local tax/VAT and labour rules remain the operator's responsibility.
+- **Single-source Engine:** Public source code lives in private application repositories while the public documentation, privacy policy, live Lipid DB demo, and plane-sections methodology are maintained openly across this GitHub Pages repository and Zenodo.
+
+---
+
+## Documentation Index
+
+- [**`TECHNICAL.md`**](TECHNICAL.md) — Architecture, mathematical/physics validation (`98` suites / `28,712` assertions), ASHRAE check, security &amp; manifest privacy guarantees.
+- [**`SOURCES.md`**](SOURCES.md) — Full audit of `50` referenced documents, `12` TPC jurisdictions (`4` statutory), ASHRAE verification note, and lipid database attribution status.
+- [**`DEV-BRIEF.md`**](DEV-BRIEF.md) — Bilingual (EN + IT) engineering brief: build pipeline, iOS/Android shared asset architecture, store history, and active technical backlog.
+- [**`CHANGELOG.md`**](CHANGELOG.md) — Dated release and engineering log up to `v1.9.8`.
+- [**`privacy-policy.html`**](privacy-policy.html) — Published Google Play &amp; App Store privacy policy.
+
+---
+
+**Author:** Andrea Petrucci · Software Developer (ex-Head Chef, Vicenza, Italy)  
+**Support &amp; Enquiries:** `uncuocoatavola@gmail.com` · [GitHub](https://github.com/apetrucci90-rgb) · [LinkedIn](https://www.linkedin.com/in/andrea-petrucci-17a080128)

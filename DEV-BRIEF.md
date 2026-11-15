@@ -1,254 +1,63 @@
-# KitchenMetrics — Developer Brief / Presentazione Tecnica
+# KitchenMetrics — Engineering Brief (EN / IT)
 
-**Andrea Petrucci · July 2026 · EN + IT**
-
-🇬🇧 English below · 🇮🇹 [Versione italiana più in basso](#-versione-italiana)
+> Updated **2026-11-15** · Current release: **`v1.9.8`** (`Google Play` + `App Store` · `Zenodo DOI 10.5281/zenodo.22747922`).
 
 ---
 
-# 🇬🇧 English
+## English
 
-## What it is
+### Summary
 
-KitchenMetrics is an Android app for professional kitchens: dish costing, deep-fryer oil
-safety, cook-time estimation, a fat/oil reference database, and a recipe book that re-costs
-itself when ingredient prices change. Five tools, three languages (EN/IT/ES), fully offline.
+KitchenMetrics is an offline-first food engineering, costing, and HACCP compliance suite built by a former head chef transitioning into software engineering.
 
-It exists because I cook for a living and none of the existing apps model how a kitchen
-actually works — most food-cost calculators, for example, apply a single "yield" percentage,
-when in reality there are two sequential ones (butchering yield AP→EP, then cooking loss
-EP→plated) and conflating them systematically under-prices dishes.
+- **Targets:** Android (`Kotlin` native `WebView` + Gradle, `minSdk 26`, `targetSdk 36`, `versionCode 28`) &amp; iOS (`Capacitor ^8.5.0`, `IPHONEOS_DEPLOYMENT_TARGET 15.0`, build `25`), both shipping verbatim from one shared web core (`app/src/main/assets`).
+- **Stores &amp; Research:**
+  - Google Play: <https://play.google.com/store/apps/details?id=com.kitchenmetrics.app>
+  - App Store: <https://apps.apple.com/app/id6802054330>
+  - Zenodo (Plane Sections + Hollow Cavity): <https://doi.org/10.5281/zenodo.22747922>
+- **Automated Verification (`2026-11-15`):** `98` suites (`95` Node + `3` browser stub), `28,712` assertions passing, `0` failures (`node tests/run_all.js`).
 
-**Status:** live on Google Play in closed testing since 15 July 2026
-(`com.kitchenmetrics.app`, targetSdk 36, minSdk 26, ~2.4 MB AAB, Play App Signing).
+### Stack &amp; Design Decisions
 
-**The journey, for context:** two and a half months ago this was a Python exercise written
-while learning to program. It grew into a web app, then an Android app, then a signed release
-on Google Play — built by a working cook, with AI assistants as tutors and reviewers, and
-every formula and legal limit verified against published sources. This document describes
-what came out the other end, developer to developer.
+1. **Zero external runtime dependencies.** No React/Webpack/npm bundle is shipped inside the app (`Capacitor` CLI sits purely at build/packaging time for iOS). The app is plain HTML5, CSS3, and ES6 JavaScript (`~4 MB` AAB/APK on Android, `~7 MB` on iOS).
+2. **Offline-first privacy by construction.** `AndroidManifest.xml` declares **zero `<uses-permission>` entries** (no `INTERNET` permission), `allowBackup="false"`, and `dataExtractionRules`. Neither platform includes analytics, ad SDKs, telemetry, or remote API calls.
+3. **One UI / One Engine across `23` panels (`6` groups, `EN/IT/ES`).** Costing (`Food Cost`, `Recipes & Menu Costing`, `Vault`), Physics (`Lipid DB`, `Fryer Analyzer`, `Heat Transfer` + 2-Stage Double Cooking + Cavity Plane Sections, `Freezing Time`, `Screen Ruler`), `HACCP` (`Registers`, `Documents`, `Compliance Log`, `Cleaning & sanitising`, `Stock & Traceability`), `Hygiene` (`Equipment`, `Suppliers`, `Operators & Roles`, `Gastronorm & Cookware`, `Storage`, `Food safety`), and `Info` (`Sources`, `Reference & Manual`, `Acknowledgements`, `Contacts`).
+4. **Strict provenance (`sources` discipline).** Every statutory number and physical model links to an entry in `documents.js` (`50` tracked documents); gaps, unverified negative claims (`†`), and non-statutory circulars (e.g., Italian Circular No. 1/1991 read in full) are labeled explicitly rather than implied as binding law.
 
-## Architecture
+### Open Backlog / Known Rough Edges
 
-- **Kotlin WebView shell + vanilla JS application.** No framework, no build step for the JS.
-  The shell provides a `@JavascriptInterface` bridge for the two things a WebView can't do:
-  persistence (SharedPreferences) and printing. Everything else is plain HTML/CSS/JS in `assets/`.
-- **Deliberately classic scripts, not ES modules.** The markup wires its buttons with inline
-  `onclick` handlers that resolve against global scope; `type="module"` would silently break
-  all of them. A smoke-test suite exists specifically to catch that class of failure.
-- **One store abstraction** (`core.js`): AndroidBridge → SharedPreferences on device,
-  `localStorage` fallback in a browser. The whole app runs unchanged in desktop Chrome,
-  which is where most development and testing happens.
-- **i18n at runtime** from dictionary files (EN base, IT/ES overlays), including the
-  148-entry fat database. Food names are deliberately *not* machine-translated: the allergen
-  field hangs off the name, so a mistranslation is a safety bug, not a typo. Translated fat
-  labels keep the English name alongside ("Strutto (Lard)") for the same reason.
+Items still tracked for future releases:
 
-## The domain layer is the point
-
-The interesting work is in the models, and each one is sourced:
-
-- **Costing** follows the USAR (Uniform System of Accounts for Restaurants) shape: two yields
-  in sequence, energy cost via device power × load factor, ratios computed against net (ex-VAT)
-  revenue, mutually exclusive pricing methods.
-- **Cook-time estimation** solves the transient-conduction problem with a finite Biot number
-  (eigenvalue bisection) and Choi–Okos composition-based thermal properties over 1,073 food
-  profiles. The naive Bi→∞ shortcut — which several published calculators use — under-predicts
-  cook time up to 3.4× in the unsafe direction; that bug existed here too and is now pinned by
-  a regression benchmark. A sanity gate refuses to output if any derived property (ρ, cp, k, α)
-  goes non-physical.
-- **Fryer safety** compares oil degradation against a per-country TPC registry of **12
-  jurisdictions**, each entry carrying its named source *and a status saying whether that
-  source is law*: 4 statutory (27% CH, 25% ES, 25% AR, 25% CL — all four primary texts read
-  at source), 2 disputed (IT, AU), and 6 with no limit found at all (MX, UK, IE, US, CA, NZ).
-  The app always applies the stricter of the oil's chemistry limit and the local figure.
-
-  Corrected 19 July 2026: this paragraph used to read "a registry of statutory TPC limits
-  (24% DE, 25% IT/ES/FR, 27% CH…)". **Germany and France have no entry in the registry** —
-  they never did — and Germany's 24% is a DGF recommendation, not a statute, which is
-  precisely the error `SOURCES.md` spends a section warning against. Two files in the same
-  repository disagreed, and the marketing-shaped one was the wrong one.
-
-  What is unusual here is not the limits but the status column: competitors cite
-  "EFSA/FDA thresholds" that, on verification, don't exist (neither body sets any TPC limit).
-- **Fat database**: 148 records with smoke points, composition and allergens, single audited
-  source of truth; a second registry that consumes it is test-pinned to agree with it.
-
-## Testing
-
-**12,703 assertions across thirty-six suites**, all green, run after every change
-(21 July 2026). The figure is regenerated by `tests/run_all.js` rather than
-remembered — it had drifted twice before that runner existed.
-
-| Suite | Assertions | Guards |
-|---|---|---|
-| i18n | 3,212 | key parity, duplicate keys (silently dropped by JS object literals) |
-| db_i18n | 920 | fat DB translation coverage + cross-registry agreement |
-| tpc_limits | 173 | legal registry integrity per jurisdiction, incl. `confidence` |
-| thermal_geometry | 164 | 1-D eigenvalues vs Çengel; product solution for finite bodies (identities and limits, no published example yet) |
-| smoke | 70 | app wiring; asserts the harness script list matches `index.html` |
-| acrylamide | 55 | Reg. (EU) 2017/2158 frying cap |
-| db_contradictions | 68 | pathogen-model flags; pins the two egg custards that must keep theirs |
-| cooking_temps | 50 | per-jurisdiction core-temperature registry |
-| load_factor | 90 | Choi-Okos c_p vs published water and lean-beef values |
-| cost_engine | 31 | costing model + regression pins for 6 fixed bugs |
-| data_integrity | 45 | no row cites a source that does not exist; bounded known defects |
-| thermal_radiation | 23 | radiative term, dry-heat modes only |
-| privacy.manifest | 18 | zero-permission guarantee, asserted against the manifest |
-| vault | 15 | per-client data scoping (cross-contamination regression) |
-| recipes.cycle | 9 | circular sub-recipe detection |
-
-Browser suites run headless in Chrome; module suites run on Node. The smoke suite reads the
-app's real `index.html` script list instead of keeping its own copy — a harness that
-duplicates the app's wiring stays green while the app is broken, which happened once and
-won't again.
-
-## Privacy as a build property
-
-The app requests **zero permissions** and has **no INTERNET permission** — the privacy claim
-is enforced by the OS, not promised by a policy. An earlier USDA nutrition lookup was removed
-after concluding it couldn't scale (per-key rate limit shared by all installs) and couldn't
-keep its API key secret client-side; the embedded Choi–Okos profiles already carried the same
-data. No account, no ads, no analytics. Data Safety declaration is trivially true.
-
-## Things I'd fix next (known, documented, open)
-
-- The fryer's cumulative TPC *prediction* model is self-contradictory (temperature factor
-  applied in one term, ignored in another; batch TPC displayed but never accumulated). It
-  errs unsafe-visible (oil looks fresher than it is), so it's deliberately kept **off** the
-  storefront until replaced with a proper Arrhenius model. The per-country legal *limits* it
-  compares against are correct and shipped.
-- The energy load-factor default (0.45) is the one number in the app without a source;
-  a plug meter will settle it.
-- PDF export (offscreen WebView → PrintManager, since `window.print()` is a no-op in a
-  WebView) is verified on the emulator but not yet across OEM print stacks.
-
-## Links
-
-- Public docs & live demo of the lipid database:
-  https://github.com/apetrucci90-rgb/kitchenmetrics-public
-- Closed-test opt-in (Android, on request — Google requires named testers):
-  https://play.google.com/apps/testing/com.kitchenmetrics.app
-- Private source available on request.
+- **USDA vs CREA composition parity:** USDA FoodData Central SR Legacy covers the bulk of `1,108` food profiles while CREA (`2019` update) mapping continues per food item.
+- **Single VAT input in Recipes:** Per-dish VAT currently accepts a single rate rather than split VAT rates across beverage vs food components.
+- **Unverified lipid attributions &amp; negative TPC confirmations:** `148` oils/fats hold `40` journal/organization strings (`only 1 with a year`), and `5` countries in `tpc_limits.js` (`MX`, `GB`, `IE`, `US`, `CA`) remain `confidence: 'literature'` (`†`) until direct primary statutes/attestations are archived.
+- **Pending food safety module expansions:** Extended Gastronorm occupancy / container workflows and pathogen-preservation guidance (gated carefully by liability review).
 
 ---
 
-# 🇮🇹 Versione italiana
+## Italiano
 
-## Cos'è
+### Sintesi
 
-KitchenMetrics è un'app Android per cucine professionali: food cost dei piatti, sicurezza
-dell'olio di frittura, stima dei tempi di cottura, un database di riferimento di grassi e oli,
-e un ricettario che ricalcola i costi da solo quando cambia il prezzo di un ingrediente.
-Cinque strumenti, tre lingue (EN/IT/ES), completamente offline.
+KitchenMetrics è una suite offline-first per ingegneria termica degli alimenti, food costing, sicurezza degli oli di frittura e tracciabilità HACCP, sviluppata a partire da dieci anni di lavoro come chef di cucina.
 
-Esiste perché cucino di mestiere e nessuna delle app esistenti modella come funziona davvero
-una cucina — la maggior parte dei calcolatori di food cost, per esempio, applica una singola
-percentuale di "resa", quando in realtà le rese sono due e in sequenza (resa di lavorazione
-AP→EP, poi calo di cottura EP→piatto servito) e confonderle porta sistematicamente a
-sottoprezzare i piatti.
+- **Piattaforme:** Android (`Kotlin` nativo `WebView` + Gradle, `minSdk 26`, `targetSdk 36`, `versionCode 28`) e iOS (`Capacitor ^8.5.0`, `IPHONEOS_DEPLOYMENT_TARGET 15.0`, build `25`), compilate dallo stesso identico core (`app/src/main/assets`).
+- **Store e pubblicazione scientifica:**
+  - Google Play: <https://play.google.com/store/apps/details?id=com.kitchenmetrics.app>
+  - App Store: <https://apps.apple.com/app/id6802054330>
+  - Zenodo (Sezioni piane e cavità): <https://doi.org/10.5281/zenodo.22747922>
+- **Verifica automatica (`15/11/2026`):** `98` suite (`95` Node + `3` browser stub), `28.712` asserzioni superate, `0` fallite (`node tests/run_all.js`).
 
-**Stato:** su Google Play in closed testing dal 15 luglio 2026
-(`com.kitchenmetrics.app`, targetSdk 36, minSdk 26, AAB ~2,4 MB, Play App Signing).
+### Architettura e scelte tecniche
 
-**Il percorso, per contesto:** due mesi e mezzo fa questo era un esercizio Python scritto
-mentre imparavo a programmare. È diventato una web app, poi un'app Android, poi una release
-firmata su Google Play — costruita da un cuoco in attività, con le AI come tutor e revisori,
-e ogni formula e limite di legge verificati su fonti pubblicate. Questo documento descrive
-cosa è uscito dall'altra parte, da sviluppatore a sviluppatore.
+1. **Zero dipendenze applicative esterne a runtime.** L'app gira in puro HTML5, CSS3 e JavaScript ES6 (`~4 MB` su Google Play, `~7 MB` su App Store), senza framework pesanti né bundler a runtime (`Capacitor` gestisce il contenitore iOS).
+2. **Privacy offline-first per sottrazione.** `AndroidManifest.xml` non dichiara **alcun permesso** (`uses-permission`, nemmeno `INTERNET`), disabilita il backup cloud Android (`allowBackup="false"`) e nessuna versione effettua chiamate di rete, telemetria o tracciamento.
+3. **Suite unificata su `23` pannelli (`6` gruppi, `EN/IT/ES`).** Costi (`Food Cost`, `Ricette`, `Vault`), Fisica (`Database Lipidi`, `Analisi Frittura`, `Trasferimento Termico` con doppia cottura a 2 stadi e sezioni piane con cavità, `Congelamento`, `Righello`), `HACCP` (`Registri HACCP`, `Documenti`, `Registro Conformità`, `Pulizia e sanificazione`, `Magazzino e Lotti` in partita doppia con dossier PDF/CSV), `Igiene` (`Attrezzature`, `Fornitori`, `Operatori e Ruoli`, `Gastronorm e Utensili`, `Conservazione`, `Sicurezza alimentare`) e `Info`.
+4. **Tracciabilità delle fonti (`documents.js`).** Ogni limite nazionale (`TPC_LIMITS`, `12` giurisdizioni di cui `4` vincolanti per legge) e ogni modello dichiara la propria fonte primaria (`50` documenti tracciati) e distingue apertamente tra legge, parere consultivo non vincolante (es. Circolare Min. Sanità n. 1/1991) e assenza non ancora attestata da testo primario (`†`).
 
-## Architettura
+### Debiti tecnici aperti
 
-- **Shell Kotlin con WebView + applicazione in JavaScript vanilla.** Nessun framework, nessuno
-  step di build per il JS. La shell espone un bridge `@JavascriptInterface` per le due sole cose
-  che una WebView non sa fare: persistenza (SharedPreferences) e stampa. Tutto il resto è
-  HTML/CSS/JS puro dentro `assets/`.
-- **Script classici per scelta deliberata, non moduli ES.** Il markup collega i bottoni con
-  handler `onclick` inline che risolvono nello scope globale; `type="module"` li romperebbe
-  tutti in silenzio. Esiste una suite di smoke test pensata proprio per intercettare quella
-  classe di guasti.
-- **Un'unica astrazione di persistenza** (`core.js`): AndroidBridge → SharedPreferences sul
-  dispositivo, fallback su `localStorage` nel browser. L'intera app gira identica in Chrome
-  desktop, che è dove avviene gran parte di sviluppo e test.
-- **i18n a runtime** da file dizionario (base EN, overlay IT/ES), incluso il database dei 148
-  grassi. I nomi degli alimenti NON vengono tradotti automaticamente, per scelta: il campo
-  allergeni è agganciato al nome, quindi una traduzione sbagliata è un bug di sicurezza, non un
-  refuso. Le etichette tradotte dei grassi mantengono accanto il nome inglese
-  ("Strutto (Lard)") per lo stesso motivo.
-
-## Il punto è il livello di dominio
-
-Il lavoro interessante è nei modelli, e ognuno ha le sue fonti:
-
-- **Il costing** segue lo schema USAR (Uniform System of Accounts for Restaurants): due rese in
-  sequenza, costo energia = potenza del dispositivo × load factor, indici calcolati sul ricavo
-  netto (IVA esclusa), metodi di pricing mutuamente esclusivi.
-- **La stima dei tempi di cottura** risolve il problema di conduzione in transitorio con numero
-  di Biot finito (bisezione degli autovalori) e proprietà termiche composition-based Choi–Okos
-  su 1.073 profili alimentari. La scorciatoia ingenua Bi→∞ — usata da diversi calcolatori
-  pubblicati — sottostima il tempo di cottura fino a 3,4 volte, nella direzione NON sicura;
-  quel bug esisteva anche qui ed è ora bloccato da un benchmark di regressione. Un controllo di
-  sanità rifiuta di produrre output se una proprietà derivata (ρ, cp, k, α) diventa non fisica.
-- - **La sicurezza friggitrice** confronta il degrado dell'olio con un registro per paese dei limiti TPC di **12 giurisdizioni**, ogni voce con la sua fonte normativa citata per nome *e uno stato che indica se tale fonte sia effettivamente legge*: 4 statutari (27% CH, 25% ES, 25% AR, 25% CL — tutti e quattro i testi primari letti alla fonte), 2 contestati (IT, AU) e 6 per i quali non è stato trovato alcun limite (MX, UK, IE, US, CA, NZ). L'app applica sempre il più severo tra il limite chimico dell'olio e la legge locale.
-
-  Corretto il 19 luglio 2026: questo paragrafo indicava erroneamente un registro di limiti statutari "(24% DE, 25% IT/ES/FR, 27% CH...)". **Germania e Francia non hanno alcuna voce nel registro** — non l'hanno mai avuta — e il 24% della Germania è una raccomandazione DGF, non una legge, che è precisamente l'errore contro cui `SOURCES.md` mette in guardia. Due file nello stesso repository non coincidevano, e quello con l'impostazione più commerciale era quello sbagliato.
-
-  Ciò che è insolito qui non sono i limiti, ma la colonna dello stato: i concorrenti citano "soglie EFSA/FDA" che, a verifica fatta, non esistono (nessuno dei due enti fissa un limite TPC).
-
-- **Database dei grassi**: 148 record con punti di fumo, composizione e allergeni, un'unica
-  fonte di verità sottoposta ad audit; un secondo registro che la consuma è vincolato da test
-  a concordare con essa.
-
-## Test
-
-**12.703 asserzioni in trentasei suite**, tutte verdi, eseguite dopo ogni modifica (31 luglio 2026). La cifra viene rigenerata da `tests/run_all.js` anziché essere ricordata a memoria — era andata fuori sincrono due volte prima dell'esistenza di questo runner.
-
-| Suite | Asserzioni | Cosa protegge / Controlli |
-|---|---|---|
-| i18n | 3.212 | parità delle chiavi, chiavi duplicate (scartate in silenzio dagli object literal JS) |
-| db_i18n | 920 | copertura traduzioni del DB grassi + concordanza tra registri |
-| tpc_limits | 173 | integrità del registro legale per giurisdizione, inclusa la `confidence` |
-| thermal_geometry | 164 | autovalori 1-D rispetto a Çengel; soluzione prodotto per corpi finiti (identità e limiti, non ancora un esempio pubblicato) |
-| smoke | 70 | cablaggio dell'app; verifica che la lista script del harness coincida con `index.html` |
-| acrylamide | 55 | limite di frittura Reg. (UE) 2017/2158 |
-| db_contradictions | 68 | flag del modello patogeni; blocca i due custards (creme all'uovo) che devono mantenerli |
-| cooking_temps | 50 | registro delle temperature al cuore per giurisdizione |
-| load_factor | 90 | c_p di Choi-Okos rispetto ai valori pubblicati di acqua e carne bovina magra |
-| cost_engine | 31 | modello di costing + pin di regressione per 6 bug corretti |
-| data_integrity | 45 | nessuna riga cita una fonte inesistente; difetti noti circoscritti |
-| thermal_radiation | 23 | termine radiativo, solo modalità a calore secco |
-| privacy.manifest | 18 | garanzia di zero permessi, verificata rispetto al manifest |
-| vault | 15 | isolamento dei dati per cliente (regressione anti-contaminazione) |
-| recipes.cycle | 9 | rilevamento di sotto-ricette circolari |
-
-Le suite browser girano headless in Chrome; le suite a moduli su Node. La smoke suite legge la lista script del VERO `index.html` invece di tenerne una copia propria — un harness che duplica il cablaggio dell'app resta verde mentre l'app è rotta: è successo una volta, non succederà più.
-
-## La privacy come proprietà di build
-
-L'app richiede **zero permessi** e non ha il **permesso INTERNET** — la promessa di privacy è
-imposta dal sistema operativo, non dichiarata da una policy. Una precedente lookup nutrizionale
-USDA è stata rimossa dopo aver concluso che non poteva scalare (rate limit per chiave condiviso
-da tutte le installazioni) e non poteva tenere segreta la API key lato client; i profili
-Choi–Okos incorporati contenevano già gli stessi dati. Nessun account, nessuna pubblicità,
-nessuna analytics. La dichiarazione Data Safety è banalmente vera.
-
-## Cosa sistemerei dopo (noto, documentato, aperto)
-
-- Il modello di *previsione* del TPC cumulativo della friggitrice si contraddice (fattore
-  temperatura applicato in un termine, ignorato in un altro; TPC di batch mostrato ma mai
-  accumulato). Sbaglia in direzione visibile-non-sicura (l'olio sembra più fresco di quanto è),
-  quindi è tenuto deliberatamente **fuori** dalla vetrina finché non sarà sostituito da un vero
-  modello di Arrhenius. I *limiti* legali per paese con cui si confronta sono corretti e
-  pubblicati.
-- Il load factor energetico di default (0,45) è l'unico numero dell'app senza fonte;
-  lo sistemerà un misuratore di consumo da presa.
-- L'export PDF (WebView offscreen → PrintManager, perché `window.print()` in una WebView è un
-  no-op) è verificato sull'emulatore ma non ancora sugli stack di stampa dei vari OEM.
-
-## Link
-
-- Documentazione pubblica e demo live del database lipidico:
-  https://github.com/apetrucci90-rgb/kitchenmetrics-public
-- Opt-in al closed test (Android, su richiesta — Google richiede tester nominali):
-  https://play.google.com/apps/testing/com.kitchenmetrics.app
-- Sorgente privato disponibile su richiesta.
+- **Copertura CREA vs USDA:** completamento progressivo dei profili nutrizionali CREA 2019 in affiancamento a USDA SR Legacy (`1.108` profili).
+- **Aliquota IVA unica nei costi ricetta:** gestione attuale a singola aliquota per piatto anziché aliquote miste per componente.
+- **Attribuzioni lipidiche e giurisdizioni `†`:** `148` oli riportano ancora `40` stringhe editoriali generiche (una sola con anno) e `5` giurisdizioni non hanno ancora conferma diretta sul testo primario (`MX`, `GB`, `IE`, `US`, `CA`).
+- **Sviluppi futuri HACCP / Food Safety:** gestione avanzata occupazione contenitori Gastronorm e moduli informativi di sicurezza alimentare previa verifica legale.
